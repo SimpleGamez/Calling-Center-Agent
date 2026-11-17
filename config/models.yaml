@@ -1,0 +1,19 @@
+# Locked model choices (milestone a2). See docs/DECISIONS.md D-008..D-010 and docs/BENCHMARKS.md.
+# Paths are relative to the repo's models/ directory (populated by `python bench/fetch.py`).
+llm:
+  default: qwen3.5-2b
+  options:
+    qwen3.5-2b: {file: llm/Qwen3.5-2B-Q4_K_M.gguf, server: llama.cpp, ctx: 4096, reasoning: "off"}
+    gemma4-e2b: {file: llm/gemma-4-E2B-it-Q4_K_M.gguf, server: llama.cpp, ctx: 4096, reasoning: "off"}
+asr:
+  default: nemotron35-160ms
+  preroll_ms: 400          # required: the streaming model drops the first word without pre-roll
+  options:
+    nemotron35-160ms: {dir: asr/nemotron35-160ms, runtime: sherpa-onnx, threads: 2, language: auto}
+    nemotron35-560ms: {dir: asr/nemotron35-560ms, runtime: sherpa-onnx, threads: 4, language: auto, tail_flush_ms: 700}
+tts:
+  default: kokoro-int8
+  options:
+    kokoro-int8: {dir: tts/kokoro-int8, runtime: onnxruntime, voice_en: af_heart, voice_hi: hf_alpha}
+    kokoro-fp32: {dir: tts/kokoro-fp32, runtime: onnxruntime, voice_en: af_heart, voice_hi: hf_alpha}
+    chatterbox-turbo: {dir: tts/chatterbox-turbo, runtime: onnxruntime, dtype: q4, languages: [en], watermark: perth, gpu_required: true}

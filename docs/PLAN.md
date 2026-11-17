@@ -22,7 +22,7 @@ Status legend: [ ] todo, [~] in progress, [x] done (verified by tests), [!] done
 | # | Milestone | Exit criteria (all automated) |
 |---|-----------|-------------------------------|
 | a [x] | Echo bot over telephony, streaming audio | Twilio Media Streams + generic WS adapters; paced 20 ms outbound; flush/clear; DTMF events; tests drive a fake Twilio client end to end |
-| a2 | Model benchmarks | `bench/` scripts for ASR (Parakeet/Nemotron vs faster-whisper), LLM (Gemma vs Qwen ~2B), TTS (Chatterbox vs Kokoro/Piper); results + locked choices in DECISIONS.md |
+| a2 [x] | Model benchmarks | `bench/` scripts for ASR (Parakeet/Nemotron vs faster-whisper), LLM (Gemma vs Qwen ~2B), TTS (Chatterbox vs Kokoro/Piper); results + locked choices in DECISIONS.md |
 | b | ASR → LLM → TTS loop | Streaming interfaces + local adapters + fakes; per-stage latency metrics (ASR final, LLM TTFT, TTS TTFB, first byte out) |
 | c | Full duplex | VAD, AEC/self-speech gate, backchannel classifier, semantic EOT, speculative generation with rollback, barge-in < 200 ms (audio-level test) |
 | d | Tools + RAG + identity | Typed tool layer (schemas, timeouts, retries, idempotency, audit), mock CRM, flow engine, constrained decoding, hybrid retrieval, tenants, onboarding CLI |
@@ -84,3 +84,9 @@ MediaGateway → telephony
   control, Docker caps. 50 tests pass. Live check on the reference laptop: pinned to CPUs 0-8,
   85 MB RSS and about 0% CPU during an echo call; the gpu-4gb plan fits (2950/3276 MB VRAM).
   The (a2) benchmarks for this machine will use the gpu-4gb profile and measure the real model sizes.
+- **2026-11-17: (a2) done (laptop scope).** Models verified on HF and benchmarked one at a time
+  under the headroom guard. Locked: Qwen3.5-2B (LLM), Nemotron-3.5 streaming 160 ms (ASR, incl.
+  Hindi), Kokoro int8 (TTS on this laptop). Chatterbox is too slow on CPU (GPU experiment open). The
+  latency budget is not met yet: est. 2.8 s today, 0.7-1.2 s with the mitigations planned for (b)/(c).
+  See docs/BENCHMARKS.md. Not done: faster-whisper fallback benchmark, 16 GB target runs, real
+  accented audio, CUDA builds.

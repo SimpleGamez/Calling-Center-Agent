@@ -10,6 +10,7 @@ REM     run.bat call      place a test call to the running server
 REM     run.bat status    show resource usage / headroom of the running server
 REM     run.bat stop      stop the server
 REM     run.bat ui        start the server (if needed) and open the browser test phone
+REM     run.bat bench     download models (first time) and run the model benchmarks
 REM     run.bat check     everything: setup (if needed), tests, start, call, status, stop
 REM
 REM  Port: set PORT before running to change it (default 8080), e.g.  set PORT=9000
@@ -24,8 +25,8 @@ set "VC_LOG_JSON=false"
 if not exist data mkdir data
 
 if "%~1"=="" goto menu
-for %%C in (setup test start call status stop check ui) do if /i "%~1"=="%%C" goto run_arg
-echo Unknown command "%~1". Use: setup, test, start, call, status, stop, check, ui
+for %%C in (setup test start call status stop check ui bench) do if /i "%~1"=="%%C" goto run_arg
+echo Unknown command "%~1". Use: setup, test, start, call, status, stop, check, ui, bench
 exit /b 2
 :run_arg
 call :cmd_%~1
@@ -44,6 +45,7 @@ echo   5. Place a test call  (server must be running)
 echo   6. Show resource usage / headroom
 echo   7. Stop server
 echo   8. Open web test phone in browser  (starts server if needed)
+echo   9. Model benchmarks  (downloads ~2 GB the first time, keeps 20%% of your PC free)
 echo   0. Exit
 echo.
 set "choice="
@@ -56,6 +58,7 @@ if "%choice%"=="5" call :cmd_call
 if "%choice%"=="6" call :cmd_status
 if "%choice%"=="7" call :cmd_stop
 if "%choice%"=="8" call :cmd_ui
+if "%choice%"=="9" call :cmd_bench
 if "%choice%"=="0" exit /b 0
 goto menu
 
@@ -161,6 +164,22 @@ call :cmd_start || exit /b 1
 echo [ui] Opening http://127.0.0.1:%PORT%/ui  (allow microphone access when the browser asks)
 start "" "http://127.0.0.1:%PORT%/ui"
 exit /b 0
+
+
+REM ---------------------------------------------------------------- benchmarks
+:cmd_bench
+call :ensure_setup || exit /b 1
+"%VPY%" -c "import sherpa_onnx, kokoro_onnx" >nul 2>&1
+if errorlevel 1 (
+    echo [bench] Installing benchmark packages ...
+    "%VPY%" -m pip install --disable-pip-version-check -q -e ".[dev,bench]" || exit /b 1
+)
+set "HF_HUB_DISABLE_XET=1"
+set "PYTHONIOENCODING=utf-8"
+"%VPY%" bench\run_all.py
+set "BENCH_RC=%errorlevel%"
+echo [bench] Summary: docs\BENCHMARKS.md   Raw results: bench\results\
+exit /b %BENCH_RC%
 
 
 REM ---------------------------------------------------------------- full check

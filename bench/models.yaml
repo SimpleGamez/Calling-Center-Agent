@@ -1,0 +1,61 @@
+# Benchmark candidates (milestone a2). IDs, licenses and sizes verified 2026-11-17.
+# `python bench/fetch.py [key ...]` downloads into models/<dest>/ (gitignored), in the order given.
+#
+# Source preference: Hugging Face first. From the reference laptop's network, GitHub release
+# downloads ran at ~0.19 MB/s versus ~2.4 MB/s from Hugging Face (measured 2026-11-17).
+
+items:
+  # ---------------------------------------------------------------- LLM runtime (llama.cpp)
+  llama.cpp-vulkan:
+    url: https://github.com/ggml-org/llama.cpp/releases/download/b12477/llama-b12477-bin-win-vulkan-x64.zip
+    dest: llama.cpp/b12477-vulkan
+    note: "37 MB; Vulkan runs on NVIDIA without a CUDA runtime download"
+  llama.cpp-cuda:
+    url:
+      - https://github.com/ggml-org/llama.cpp/releases/download/b12477/llama-b12477-bin-win-cuda-12.4-x64.zip
+      - https://github.com/ggml-org/llama.cpp/releases/download/b12477/cudart-llama-bin-win-cuda-12.4-x64.zip
+    dest: llama.cpp/b12477-cuda
+    note: "680 MB from GitHub (slow here). CUDA 12.4 build because the driver reports CUDA 13.4"
+
+  # ---------------------------------------------------------------- LLMs (~2B, GGUF)
+  llm.qwen3.5-2b:
+    hf: unsloth/Qwen3.5-2B-GGUF
+    files: [Qwen3.5-2B-Q4_K_M.gguf]
+    dest: llm
+    license: apache-2.0
+  llm.gemma4-e2b:
+    hf: unsloth/gemma-4-E2B-it-GGUF
+    files: [gemma-4-E2B-it-Q4_K_M.gguf]
+    dest: llm
+    license: apache-2.0
+    note: "Gemma 4 has no '2B'; E2B = 2B effective params (~5B total incl. per-layer embeddings)"
+
+  # ---------------------------------------------------------------- ASR (NVIDIA Nemotron 3.5, streaming)
+  asr.nemotron35-160ms:
+    hf: csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-160ms-int8-2026-06-11
+    dest: asr/nemotron35-160ms
+    license: OpenMDW-1.1
+    note: "40 locales incl. hi-IN; auto language ID; punctuation. HF mirror by the sherpa-onnx maintainer"
+  asr.nemotron35-560ms:
+    hf: csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11
+    dest: asr/nemotron35-560ms
+    license: OpenMDW-1.1
+
+  # ---------------------------------------------------------------- TTS
+  tts.kokoro-int8:
+    hf: speaches-ai/Kokoro-82M-v1.0-ONNX-int8
+    files: [model.onnx, voices.bin]
+    dest: tts/kokoro-int8
+    license: apache-2.0
+    note: "mirror of kokoro-onnx model-files-v1.0 int8 (same 88 MB size)"
+  tts.kokoro-fp32:
+    hf: fastrtc/kokoro-onnx
+    files: [kokoro-v1.0.onnx, voices-v1.0.bin]
+    dest: tts/kokoro-fp32
+    license: apache-2.0
+  tts.chatterbox-turbo:
+    hf: ResembleAI/chatterbox-turbo-ONNX
+    allow: ["onnx/*_q4.onnx", "onnx/*_q4.onnx_data", "*.json", "*.txt"]
+    dest: tts/chatterbox-turbo
+    license: mit
+    note: "English-only; ONNX q4 runs on onnxruntime CPU without torch"

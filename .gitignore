@@ -12,3 +12,5 @@ recordings/
 bench/results/raw/
 node_modules/
 dist/
+*.log
+bench/logs/

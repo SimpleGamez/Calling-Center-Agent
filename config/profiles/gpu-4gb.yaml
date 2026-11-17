@@ -2,8 +2,8 @@
 # RTX 3050 Laptop 4 GB, Windows 11.
 #
 # Headroom policy: 20% of CPU, RAM and VRAM stay free for the rest of the machine (D-007).
-# Model sizes below are ESTIMATES (measured: false) until milestone (a2) benchmarks
-# replace them. The startup plan check refuses to load models that would break the reserve.
+# Model sizes marked measured: true come from the (a2) benchmarks; the rest are estimates.
+# The startup plan check refuses to load models that would break the reserve.
 profile: gpu-4gb
 
 resources:
@@ -16,16 +16,16 @@ resources:
 server:
   max_concurrent_calls: 3  # estimate for the full agent pipeline on this GPU; re-measure in (a2)/(i)
 
-# Co-residency plan inside 3276 MB VRAM. Chatterbox (~0.5B params) does not fit next to a 2B LLM
-# on 4 GB, so TTS runs on CPU (Kokoro) here. Chatterbox stays the default on gpu-16gb.
+# Co-residency plan inside 3276 MB VRAM, MEASURED 2026-11-17 (docs/BENCHMARKS.md) unless marked.
+# Chatterbox Turbo is not viable on CPU here (RTF 2.5-19), so TTS is Kokoro int8 on CPU (D-010).
 gpu:
-  processes: 2             # LLM server + ASR worker; each pays a CUDA context
-  cuda_context_mb: 300
+  processes: 1             # llama-server only (ASR and TTS currently run on CPU)
+  cuda_context_mb: 0       # included in the measured llm figure below
 models:
-  llm:    {candidate: "~2B instruct, GGUF Q4_K_M via llama.cpp, ctx 2048", device: cuda, vram_mb: 1900, ram_mb: 400, measured: false}
-  asr:    {candidate: "Parakeet TDT-CTC 110M (ONNX) | faster-whisper small int8", device: cuda, vram_mb: 450, ram_mb: 500, measured: false}
-  tts:    {candidate: "Kokoro-82M ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 450, measured: false}
+  llm:    {candidate: "Qwen3.5-2B Q4_K_M, llama.cpp b12477 Vulkan, ctx 4096", device: gpu, vram_mb: 1350, ram_mb: 1300, measured: partial}  # VRAM measured; host RAM estimated (bench+server RSS measured 3.3 GB incl. mmapped GGUF; try --no-mmap)
+  asr:    {candidate: "Nemotron-3.5-ASR-Streaming-0.6B 160ms int8 (sherpa-onnx), 2 threads", device: cpu, vram_mb: 0, ram_mb: 830, measured: true}
+  tts:    {candidate: "Kokoro-82M v1.0 int8 ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 390, measured: true}
   vad:    {candidate: "Silero VAD ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 40, measured: false}
   embed:  {candidate: "multilingual-e5-small ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 300, measured: false}
   rerank: {candidate: "small multilingual cross-encoder ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 200, measured: false}
-  core:   {candidate: "voice-core process", device: cpu, vram_mb: 0, ram_mb: 250, measured: false}
+  core:   {candidate: "voice-core process", device: cpu, vram_mb: 0, ram_mb: 85, measured: true}
