@@ -14,7 +14,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from ..config import Settings, load_settings
 from ..gateway import CallRegistry, SessionLimits, run_call, stream_token
 from ..gateway.session import HandlerFactory
-from ..pipelines import MODEL_PIPELINES, PIPELINES
+from ..pipelines import PIPELINES, AgentConfig, AgentHandler
+from ..pipelines.agent import latency_summary
+from ..speech.host import SpeechHost
 from ..resources import (
     ModelPlanError,
     ResourceBudget,
@@ -48,14 +50,13 @@ def build_monitor(settings: Settings) -> ResourceMonitor:
 
 
 def model_plan_report(settings: Settings, monitor: ResourceMonitor) -> dict:
-    """Check the profile's model plan against the budget. Raises only if this pipeline loads models."""
+    """Informational check of the whole profile plan against the budget. Enforcement happens per
+    component, at load time, in SpeechHost (it waits for headroom instead of failing)."""
     vram, ram = plan_from_profile(settings.profile_data)
     available = (monitor.last or monitor.poll()).ram_available_mb
     try:
         return {"fits": True, **check_model_plan(monitor.budget, vram, ram, available)}
     except ModelPlanError as e:
-        if settings.pipeline in MODEL_PIPELINES:
-            raise
         return {"fits": False, "problems": str(e), "enforced": False}
 
 
@@ -63,13 +64,27 @@ def create_app(
     settings: Settings | None = None,
     handler_factory: HandlerFactory | None = None,
     monitor: ResourceMonitor | None = None,
+    host: SpeechHost | None = None,
+    agent_config: AgentConfig | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
-    if handler_factory is None:
-        if settings.pipeline not in PIPELINES:
-            raise ValueError(f"unknown pipeline {settings.pipeline!r}; have {sorted(PIPELINES)}")
-        handler_factory = PIPELINES[settings.pipeline]
     monitor = monitor or build_monitor(settings)
+    registry = CallRegistry()
+    if handler_factory is None:
+        if settings.pipeline == "agent":
+            agent_config = agent_config or AgentConfig.load()
+            host = host or SpeechHost(settings, monitor, phrases=agent_config.phrases())
+            if not host.phrases:
+                host.phrases = agent_config.phrases()
+
+            def on_turn(call_id, m):  # noqa: ANN001
+                registry.recent_turns.append(m)
+
+            handler_factory = lambda info: AgentHandler(host, agent_config, on_turn=on_turn)  # noqa: E731
+        elif settings.pipeline in PIPELINES:
+            handler_factory = PIPELINES[settings.pipeline]
+        else:
+            raise ValueError(f"unknown pipeline {settings.pipeline!r}; have {sorted([*PIPELINES, 'agent'])}")
     plan = model_plan_report(settings, monitor)
     if not plan["fits"]:
         log.warning("resources.model_plan_exceeds_budget", profile=settings.profile, problems=plan["problems"])
@@ -79,12 +94,16 @@ def create_app(
         log.info("resources.budget", profile=settings.profile, **monitor.budget.summary())
         if settings.resource_guard:
             monitor.start()
+        if host is not None:
+            host.start()
         yield
+        if host is not None:
+            await host.stop()
         await monitor.stop()
 
     app = FastAPI(title="voice-core", version="0.1.0", lifespan=lifespan)
-    registry = CallRegistry()
     app.state.registry = registry
+    app.state.host = host
     app.state.settings = settings
     app.state.monitor = monitor
     limits = SessionLimits(
@@ -103,6 +122,8 @@ def create_app(
         """Why a new call must be refused right now ('' = admit)."""
         if len(registry) >= settings.max_concurrent_calls:
             return f"max_concurrent_calls={settings.max_concurrent_calls}"
+        if host is not None and not host.ready:
+            return f"agent models not ready ({host.state}: {host.detail or 'loading'})"
         if settings.resource_guard:
             ok, why = monitor.admit_call()
             if not ok:
@@ -148,17 +169,28 @@ def create_app(
                 "active_calls": len(registry),
                 "capacity": settings.max_concurrent_calls,
                 "pressure": monitor.level,
+                "speech": host.status() if host is not None else None,
             },
             status_code=200 if not why else 503,
         )
 
     @app.get("/resources")
     async def resources() -> dict:
-        return {"profile": settings.profile, **monitor.status(), "model_plan": plan}
+        return {"profile": settings.profile, **monitor.status(), "model_plan": plan,
+                "speech": host.status() if host is not None else None}
 
     @app.get("/calls")
     async def calls() -> dict:
-        return {"calls": registry.snapshot()}
+        return {"calls": registry.snapshot(), "recent": [{k: v for k, v in h.items() if k != "turns"} for h in reversed(registry.history)]}
+
+    @app.get("/calls/{call_id}")
+    async def call_detail(call_id: str) -> JSONResponse:
+        d = registry.get(call_id)
+        return JSONResponse(d) if d else JSONResponse({"error": "not found"}, status_code=404)
+
+    @app.get("/metrics/latency")
+    async def latency() -> dict:
+        return {"pipeline": settings.pipeline, **latency_summary(list(registry.recent_turns))}
 
     # ------------------------------------------------------------------ Twilio
     @app.post("/telephony/twilio/voice")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import collections
 import hashlib
 import hmac
 import time
@@ -62,14 +63,33 @@ HandlerFactory = Callable[[CallInfo], CallHandler]
 class CallRegistry:
     """In-process registry of live calls (dashboard and health use it; Redis mirrors it later)."""
 
-    def __init__(self) -> None:
+    def __init__(self, keep_history: int = 100) -> None:
         self._calls: dict[str, CallContext] = {}
+        self.history: collections.deque[dict[str, Any]] = collections.deque(maxlen=keep_history)
+        self.recent_turns: collections.deque = collections.deque(maxlen=500)  # TurnMetrics, for latency stats
 
     def add(self, ctx: CallContext) -> None:
         self._calls[ctx.info.call_id] = ctx
 
     def remove(self, call_id: str) -> None:
-        self._calls.pop(call_id, None)
+        ctx = self._calls.pop(call_id, None)
+        if ctx is not None:
+            self.history.append({
+                "call_id": call_id, "provider": ctx.info.provider, "direction": ctx.info.direction,
+                "tenant": ctx.info.params.get("tenant", ""), "started_at": ctx.started_at,
+                "duration_s": round(time.time() - ctx.started_at, 1), "end_reason": ctx.end_reason,
+                "turns": ctx.data.get("turns", []),
+            })
+
+    def get(self, call_id: str) -> dict[str, Any] | None:
+        ctx = self._calls.get(call_id)
+        if ctx is not None:
+            handler_turns = [t.public() for t in getattr(ctx.data.get("handler"), "turns", [])]
+            return {"call_id": call_id, "live": True, "turns": handler_turns}
+        for h in reversed(self.history):
+            if h["call_id"] == call_id:
+                return {**h, "live": False}
+        return None
 
     def __len__(self) -> int:
         return len(self._calls)
@@ -147,6 +167,7 @@ async def run_call(
                 ctx.log = log.bind(call_id=info.call_id, provider=info.provider)
                 playback.on_mark_played = lambda n, c=ctx: _spawn(handler.on_mark(c, n))  # type: ignore[union-attr]
                 handler = handler_factory(info)
+                ctx.data["handler"] = handler
                 if registry is not None:
                     registry.add(ctx)
                 playback.start()

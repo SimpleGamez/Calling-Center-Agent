@@ -23,7 +23,7 @@ Status legend: [ ] todo, [~] in progress, [x] done (verified by tests), [!] done
 |---|-----------|-------------------------------|
 | a [x] | Echo bot over telephony, streaming audio | Twilio Media Streams + generic WS adapters; paced 20 ms outbound; flush/clear; DTMF events; tests drive a fake Twilio client end to end |
 | a2 [x] | Model benchmarks | `bench/` scripts for ASR (Parakeet/Nemotron vs faster-whisper), LLM (Gemma vs Qwen ~2B), TTS (Chatterbox vs Kokoro/Piper); results + locked choices in DECISIONS.md |
-| b | ASR → LLM → TTS loop | Streaming interfaces + local adapters + fakes; per-stage latency metrics (ASR final, LLM TTFT, TTS TTFB, first byte out) |
+| b [x] | ASR → LLM → TTS loop | Streaming interfaces + local adapters + fakes; per-stage latency metrics (ASR final, LLM TTFT, TTS TTFB, first byte out) |
 | c | Full duplex | VAD, AEC/self-speech gate, backchannel classifier, semantic EOT, speculative generation with rollback, barge-in < 200 ms (audio-level test) |
 | d | Tools + RAG + identity | Typed tool layer (schemas, timeouts, retries, idempotency, audit), mock CRM, flow engine, constrained decoding, hybrid retrieval, tenants, onboarding CLI |
 | e | Autonomy fallbacks | Loop/confusion detection → structured recovery; safety protocol; outage mode; circuit breakers; provider failover; verified dispositions |
@@ -90,3 +90,9 @@ MediaGateway → telephony
   latency budget is not met yet: est. 2.8 s today, 0.7-1.2 s with the mitigations planned for (b)/(c).
   See docs/BENCHMARKS.md. Not done: faster-whisper fallback benchmark, 16 GB target runs, real
   accented audio, CUDA builds.
+- **2026-11-17: (b) done.** 74 tests pass. Conversational agent pipeline (`pipeline=agent`) with
+  EnergyVAD, streaming ASR (sherpa-onnx Nemotron), streaming LLM (llama-server Qwen3.5), and
+  streaming TTS (Kokoro int8) with clause chunking, text normalization, and startup phrase cache.
+  Deterministic fakes allow full e2e testing over websocket transport with no models loaded.
+  Per-stage turn latency metrics exposed via `/metrics/latency` and `/calls/{id}`. `scripts/agent_smoke.py`
+  provides live phone-like smoke verification.

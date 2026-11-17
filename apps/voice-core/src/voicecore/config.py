@@ -82,6 +82,14 @@ class Settings(BaseSettings):
     cpu_affinity: bool = True
     resource_guard: bool = True  # admission control on system CPU/RAM/VRAM
 
+    # speech engines (pipeline=agent)
+    engines: str = "real"  # real | fake (fake = deterministic stand-ins, no models)
+    models_dir: str = ""  # default: <repo>/models
+    llm_url: str = ""  # use an already-running llama-server instead of starting one
+    llm_model: str = ""  # key in config/models.yaml (default: its llm.default)
+    llm_port: int = 8090
+    model_load_retry_s: float = 10.0
+
     # secrets (env only)
     twilio_auth_token: SecretStr | None = None
     stream_secret: SecretStr | None = None
