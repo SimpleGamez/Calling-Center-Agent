@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request, Response, WebSocket, status
@@ -12,7 +13,15 @@ from fastapi.responses import JSONResponse
 from ..config import Settings, load_settings
 from ..gateway import CallRegistry, SessionLimits, run_call, stream_token
 from ..gateway.session import HandlerFactory
-from ..pipelines import PIPELINES
+from ..pipelines import MODEL_PIPELINES, PIPELINES
+from ..resources import (
+    ModelPlanError,
+    ResourceBudget,
+    ResourceMonitor,
+    check_model_plan,
+    detect,
+    plan_from_profile,
+)
 from ..transport import (
     ExotelTransport,
     GenericWsTransport,
@@ -30,17 +39,53 @@ def _secret(s) -> str:  # noqa: ANN001
     return s.get_secret_value() if s is not None else ""
 
 
-def create_app(settings: Settings | None = None, handler_factory: HandlerFactory | None = None) -> FastAPI:
+def build_monitor(settings: Settings) -> ResourceMonitor:
+    budget = ResourceBudget.from_hardware(
+        detect(), settings.reserve_cpu, settings.reserve_ram, settings.reserve_vram
+    )
+    return ResourceMonitor(budget, interval_s=settings.monitor_interval_s)
+
+
+def model_plan_report(settings: Settings, monitor: ResourceMonitor) -> dict:
+    """Check the profile's model plan against the budget. Raises only if this pipeline loads models."""
+    vram, ram = plan_from_profile(settings.profile_data)
+    available = (monitor.last or monitor.poll()).ram_available_mb
+    try:
+        return {"fits": True, **check_model_plan(monitor.budget, vram, ram, available)}
+    except ModelPlanError as e:
+        if settings.pipeline in MODEL_PIPELINES:
+            raise
+        return {"fits": False, "problems": str(e), "enforced": False}
+
+
+def create_app(
+    settings: Settings | None = None,
+    handler_factory: HandlerFactory | None = None,
+    monitor: ResourceMonitor | None = None,
+) -> FastAPI:
     settings = settings or load_settings()
     if handler_factory is None:
         if settings.pipeline not in PIPELINES:
             raise ValueError(f"unknown pipeline {settings.pipeline!r}; have {sorted(PIPELINES)}")
         handler_factory = PIPELINES[settings.pipeline]
+    monitor = monitor or build_monitor(settings)
+    plan = model_plan_report(settings, monitor)
+    if not plan["fits"]:
+        log.warning("resources.model_plan_exceeds_budget", profile=settings.profile, problems=plan["problems"])
 
-    app = FastAPI(title="voice-core", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        log.info("resources.budget", profile=settings.profile, **monitor.budget.summary())
+        if settings.resource_guard:
+            monitor.start()
+        yield
+        await monitor.stop()
+
+    app = FastAPI(title="voice-core", version="0.1.0", lifespan=lifespan)
     registry = CallRegistry()
     app.state.registry = registry
     app.state.settings = settings
+    app.state.monitor = monitor
     limits = SessionLimits(
         max_duration_s=settings.max_call_duration_s,
         inbound_idle_timeout_s=settings.inbound_idle_timeout_s,
@@ -53,11 +98,23 @@ def create_app(settings: Settings | None = None, handler_factory: HandlerFactory
         base = base.rstrip("/")
         return base.replace("https://", "wss://").replace("http://", "ws://")
 
+    def _refusal() -> str:
+        """Why a new call must be refused right now ('' = admit)."""
+        if len(registry) >= settings.max_concurrent_calls:
+            return f"max_concurrent_calls={settings.max_concurrent_calls}"
+        if settings.resource_guard:
+            ok, why = monitor.admit_call()
+            if not ok:
+                return why
+        return ""
+
     def _at_capacity() -> bool:
-        return len(registry) >= settings.max_concurrent_calls
+        return bool(_refusal())
 
     async def _serve(ws: WebSocket, make: Callable[[StarletteWs], Transport]) -> None:
-        if _at_capacity():
+        why = _refusal()
+        if why:
+            log.warning("call.refused", reason=why)
             await ws.close(code=status.WS_1013_TRY_AGAIN_LATER)
             return
         await ws.accept()
@@ -70,11 +127,21 @@ def create_app(settings: Settings | None = None, handler_factory: HandlerFactory
 
     @app.get("/readyz")
     async def readyz() -> JSONResponse:
-        ok = not _at_capacity()
+        why = _refusal()
         return JSONResponse(
-            {"ready": ok, "active_calls": len(registry), "capacity": settings.max_concurrent_calls},
-            status_code=200 if ok else 503,
+            {
+                "ready": not why,
+                "reason": why,
+                "active_calls": len(registry),
+                "capacity": settings.max_concurrent_calls,
+                "pressure": monitor.level,
+            },
+            status_code=200 if not why else 503,
         )
+
+    @app.get("/resources")
+    async def resources() -> dict:
+        return {"profile": settings.profile, **monitor.status(), "model_plan": plan}
 
     @app.get("/calls")
     async def calls() -> dict:

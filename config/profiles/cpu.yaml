@@ -1,0 +1,25 @@
+# CPU-only / ARM64 mode. Will NOT meet the 800 ms p50 latency target with a 2B LLM;
+# expect roughly 1.5-3 s to first audio and 1-2 concurrent calls (to be measured).
+profile: cpu
+
+resources:
+  reserve_cpu: 0.20
+  reserve_ram: 0.20
+  reserve_vram: 0.0
+  monitor_interval_s: 2
+  cpu_affinity: true
+
+server:
+  max_concurrent_calls: 1
+
+gpu:
+  processes: 0
+  cuda_context_mb: 0
+models:
+  llm:    {candidate: "~1-2B instruct GGUF Q4_K_M via llama.cpp (CPU)", device: cpu, vram_mb: 0, ram_mb: 1800, measured: false}
+  asr:    {candidate: "faster-whisper tiny/base int8 | small Parakeet ONNX", device: cpu, vram_mb: 0, ram_mb: 500, measured: false}
+  tts:    {candidate: "Piper (fastest) | Kokoro-82M ONNX", device: cpu, vram_mb: 0, ram_mb: 300, measured: false}
+  vad:    {candidate: "Silero VAD ONNX", device: cpu, vram_mb: 0, ram_mb: 40, measured: false}
+  embed:  {candidate: "multilingual-e5-small ONNX", device: cpu, vram_mb: 0, ram_mb: 300, measured: false}
+  rerank: {candidate: "none (dense+BM25 only)", device: cpu, vram_mb: 0, ram_mb: 0, measured: false}
+  core:   {candidate: "voice-core process", device: cpu, vram_mb: 0, ram_mb: 250, measured: false}

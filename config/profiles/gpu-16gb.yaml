@@ -1,0 +1,25 @@
+# Primary production target: Linux, single ~16 GB NVIDIA GPU, all models co-resident.
+# Sizes are ESTIMATES until benchmarked on that hardware (D-005).
+profile: gpu-16gb
+
+resources:
+  reserve_cpu: 0.20
+  reserve_ram: 0.20
+  reserve_vram: 0.20       # 12.8 GB usable of 16 GB
+  monitor_interval_s: 2
+  cpu_affinity: true
+
+server:
+  max_concurrent_calls: 50  # target; must be confirmed by the load test in (i)
+
+gpu:
+  processes: 3
+  cuda_context_mb: 400
+models:
+  llm:    {candidate: "~2B instruct AWQ/FP8 via vLLM, prefix caching", device: cuda, vram_mb: 6000, ram_mb: 1500, measured: false}
+  asr:    {candidate: "Parakeet / Nemotron streaming (NeMo)", device: cuda, vram_mb: 2000, ram_mb: 2000, measured: false}
+  tts:    {candidate: "Chatterbox Turbo (+ Kokoro fallback)", device: cuda, vram_mb: 3000, ram_mb: 1500, measured: false}
+  vad:    {candidate: "Silero VAD ONNX", device: cpu, vram_mb: 0, ram_mb: 40, measured: false}
+  embed:  {candidate: "bge-m3", device: cpu, vram_mb: 0, ram_mb: 1300, measured: false}
+  rerank: {candidate: "bge-reranker-v2-m3 (or smaller)", device: cpu, vram_mb: 0, ram_mb: 1200, measured: false}
+  core:   {candidate: "voice-core process", device: cpu, vram_mb: 0, ram_mb: 500, measured: false}

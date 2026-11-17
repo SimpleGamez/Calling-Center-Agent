@@ -1,0 +1,31 @@
+# Profile for 4 GB laptop GPUs. Reference machine: i5-12450H (8C/12T), 16 GB RAM,
+# RTX 3050 Laptop 4 GB, Windows 11.
+#
+# Headroom policy: 20% of CPU, RAM and VRAM stay free for the rest of the machine (D-007).
+# Model sizes below are ESTIMATES (measured: false) until milestone (a2) benchmarks
+# replace them. The startup plan check refuses to load models that would break the reserve.
+profile: gpu-4gb
+
+resources:
+  reserve_cpu: 0.20        # 12 threads -> agent pinned to 9; new calls refused above 80% system CPU
+  reserve_ram: 0.20        # system available RAM must stay >= 20% of total (~3.2 GB here)
+  reserve_vram: 0.20       # GPU budget = 80% of 4096 MB = 3276 MB
+  monitor_interval_s: 2
+  cpu_affinity: true
+
+server:
+  max_concurrent_calls: 3  # estimate for the full agent pipeline on this GPU; re-measure in (a2)/(i)
+
+# Co-residency plan inside 3276 MB VRAM. Chatterbox (~0.5B params) does not fit next to a 2B LLM
+# on 4 GB, so TTS runs on CPU (Kokoro) here. Chatterbox stays the default on gpu-16gb.
+gpu:
+  processes: 2             # LLM server + ASR worker; each pays a CUDA context
+  cuda_context_mb: 300
+models:
+  llm:    {candidate: "~2B instruct, GGUF Q4_K_M via llama.cpp, ctx 2048", device: cuda, vram_mb: 1900, ram_mb: 400, measured: false}
+  asr:    {candidate: "Parakeet TDT-CTC 110M (ONNX) | faster-whisper small int8", device: cuda, vram_mb: 450, ram_mb: 500, measured: false}
+  tts:    {candidate: "Kokoro-82M ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 450, measured: false}
+  vad:    {candidate: "Silero VAD ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 40, measured: false}
+  embed:  {candidate: "multilingual-e5-small ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 300, measured: false}
+  rerank: {candidate: "small multilingual cross-encoder ONNX (CPU)", device: cpu, vram_mb: 0, ram_mb: 200, measured: false}
+  core:   {candidate: "voice-core process", device: cpu, vram_mb: 0, ram_mb: 250, measured: false}

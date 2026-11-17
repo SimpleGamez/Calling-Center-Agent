@@ -67,3 +67,38 @@ calls-per-GPU for the 16 GB target are marked *extrapolated* in the sizing table
 through LiveKit SIP (a bridge worker that joins the room and forwards PCM), or through
 FreeSWITCH/an SBC with websocket audio fork. This keeps SIP/RTP/SRTP/jitter handling in
 mature software instead of Python.
+
+## D-007 | 2026-11-17 | accepted: Keep 20% of CPU, RAM and VRAM free; hardware profiles
+
+**Context.** The operator requires 15-20% of the machine to stay free. The reference
+machine is a laptop (i5-12450H 8C/12T, 16 GB RAM, of which other apps typically use ~10 GB;
+RTX 3050 4 GB) that is also used for other work.
+
+**Decision.** Reserve 20% of each by default (configurable via `VC_RESERVE_*`; 0.15 is the
+minimum we recommend). Enforcement, from hard to soft:
+1. CPU affinity pins the process to floor(12 × 0.8) = 9 logical CPUs. On this hybrid CPU,
+   indices 0-7 are the P-core threads and 8-11 the E-cores, so the OS keeps three E-cores.
+   Native thread pools (OpenMP/MKL/OpenBLAS/torch/ONNX/CTranslate2) are capped at 4 each
+   before those libraries load.
+2. VRAM: `torch.cuda.set_per_process_memory_fraction(0.8)` in model loaders, and a startup
+   model-plan check (sum of model sizes + CUDA contexts ≤ 3276 MB) that refuses to load
+   models that do not fit.
+3. Admission control: new calls are refused (polite TwiML message, WS 1013, `/readyz` 503)
+   while smoothed system CPU > 80%, system available RAM < 20% of total, or GPU memory
+   > 80%. It measures the **whole machine**, so another app spiking also pauses intake.
+   Calls already in progress are never dropped.
+4. Docker: `cpus`/`mem_limit` on every service, plus a `.wslconfig` template for Docker Desktop.
+
+Profiles (`config/profiles/`) are auto-selected by detected hardware: `gpu-4gb` (this
+laptop), `gpu-16gb` (production target), `cpu`.
+
+**Consequences.** On the 4 GB GPU, Chatterbox cannot co-reside with a 2B LLM inside 3.2 GB,
+so the `gpu-4gb` profile runs Kokoro TTS on CPU. Chatterbox stays the default on `gpu-16gb`.
+Concurrency on this laptop is capped at 3 calls (an estimate until benchmarked). RAM is the
+binding constraint here: with ~5.5 GB free, the model plan (~2.1 GB) fits with only ~0.2 GB
+of margin above the reserve. Closing other apps raises capacity.
+
+**What this does not guarantee.** Affinity bounds the CPUs we can run on, not instantaneous
+load on those CPUs. RAM limits are enforced by admission checks, not by the OS (on Windows
+there is no hard per-process cap without Job Objects; on Linux/Docker the cgroup limit is
+hard).

@@ -7,6 +7,7 @@ server:
   log_level: INFO
   log_json: true
   pipeline: echo          # echo | agent (milestone b+)
+  profile: auto           # auto-detect: cpu | gpu-4gb | gpu-16gb (config/profiles/)
   public_base_url: ""     # e.g. https://voice.example.com (needed behind proxies for TwiML URLs)
   max_concurrent_calls: 64
 

@@ -17,6 +17,7 @@ from voicecore.server import create_app
 
 
 def _app(**kw):
+    kw.setdefault("resource_guard", False)  # admission control is tested in test_resources.py
     return create_app(Settings(log_json=False, pipeline="echo", **kw))
 
 

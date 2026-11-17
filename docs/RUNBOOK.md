@@ -13,6 +13,28 @@ curl localhost:8080/calls         # live calls
 Configuration: `config/default.yaml`, overridden by `VC_*` environment variables
 (e.g. `VC_PORT=9000`, `VC_LOG_JSON=false`). Secrets come only from env (see `.env.example`).
 
+## Resource limits (headroom)
+
+By default the agent keeps **20% of CPU, RAM and VRAM free** for the rest of the machine (D-007).
+
+```bash
+curl localhost:8080/resources     # profile, budget, live usage, model-plan check
+```
+
+| Knob | Default | Effect |
+|------|---------|--------|
+| `VC_PROFILE` | `auto` | `gpu-4gb` / `gpu-16gb` / `cpu`, from `config/profiles/` |
+| `VC_RESERVE_CPU` / `_RAM` / `_VRAM` | `0.20` | Share of the machine kept free (0.15 allowed) |
+| `VC_CPU_AFFINITY` | `true` | Pin to floor(logical CPUs × (1 − reserve)) CPUs |
+| `VC_RESOURCE_GUARD` | `true` | Refuse new calls while the machine is above the limits |
+| `VC_DOCKER_CPUS` / `VC_DOCKER_MEM` | `9` / `6g` | Hard container caps |
+
+With Docker Desktop on Windows, also apply `infra/wsl/wslconfig.example` to
+`%UserProfile%\.wslconfig`, because the WSL VM otherwise takes up to half the RAM and all CPUs.
+
+When `/readyz` returns 503 with a `ram` reason, other applications are using the memory.
+Close them, or lower the profile's model footprint. The agent never evicts live calls to make room.
+
 ## Connect a Twilio number
 
 1. Expose the server over HTTPS, e.g. `cloudflared tunnel --url http://localhost:8080` or `ngrok http 8080`.

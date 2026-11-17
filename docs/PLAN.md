@@ -79,3 +79,8 @@ MediaGateway → telephony
   Not verified: Exotel/Plivo against live accounts; `docker compose up` (Docker daemon not
   running on the dev box; `docker compose config` validates, image build runs in CI).
   SIP/WebRTC ingress moved to (i) as a LiveKit bridge over the generic WS protocol.
+- **2026-11-17: resource headroom (D-007).** Hardware profiles plus a 20% reserve on
+  CPU/RAM/VRAM: CPU affinity, thread caps, VRAM fraction, model-plan check, live admission
+  control, Docker caps. 50 tests pass. Live check on the reference laptop: pinned to CPUs 0-8,
+  85 MB RSS and about 0% CPU during an echo call; the gpu-4gb plan fits (2950/3276 MB VRAM).
+  The (a2) benchmarks for this machine will use the gpu-4gb profile and measure the real model sizes.

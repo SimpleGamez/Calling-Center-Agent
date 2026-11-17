@@ -27,6 +27,10 @@ voicecore                                         # serves on :8080
 sends back. With the echo pipeline you hear a ready beep and then your own audio.
 DTMF `#` flushes playback (the barge-in primitive) and `*` hangs up.
 
+**Resource use:** the agent detects your hardware, picks a profile, and keeps 20% of CPU,
+RAM and GPU memory free (configurable). See the *Resource limits* section of
+[docs/RUNBOOK.md](docs/RUNBOOK.md). Check `curl localhost:8080/resources`.
+
 To connect a real phone number (Twilio, Exotel, Plivo), see [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Layout

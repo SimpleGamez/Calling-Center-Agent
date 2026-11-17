@@ -16,6 +16,10 @@ services:
     ports:
       - "8080:8080"
     restart: unless-stopped
+    # Hard caps so the stack never takes the whole machine (D-007). Defaults suit the
+    # reference laptop (12 threads, 16 GB): 9 CPUs, 6 GB. Override in .env.
+    cpus: ${VC_DOCKER_CPUS:-9}
+    mem_limit: ${VC_DOCKER_MEM:-6g}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -26,6 +30,9 @@ services:
       POSTGRES_USER: callcenter
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devonly}
       POSTGRES_DB: callcenter
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
+    cpus: 1
+    mem_limit: 512m
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U callcenter"]
@@ -34,7 +41,9 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    cpus: 0.5
+    mem_limit: 192m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

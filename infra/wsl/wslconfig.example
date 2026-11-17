@@ -1,0 +1,8 @@
+# Docker Desktop on Windows runs inside a WSL2 VM that, by default, may take up to 50% of RAM
+# and all CPUs. To keep 20% of the machine free, copy this to %UserProfile%\.wslconfig
+# (merge with any existing settings), then run `wsl --shutdown` and restart Docker Desktop.
+# Values are for the reference laptop: 12 threads, 16 GB RAM.
+[wsl2]
+processors=9
+memory=7GB
+swap=2GB
