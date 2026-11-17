@@ -11,6 +11,25 @@ and closes every call with a verified outcome. No human operator is involved at 
 
 ## Quickstart
 
+### Windows: one file
+
+Double-click **`run.bat`** for a menu, or run it from a terminal:
+
+| Command | What it does |
+|---------|--------------|
+| `run.bat check` | Everything: install (first time), run all tests, start the server, place a test call, show resource usage, stop |
+| `run.bat setup` | Create `.venv` and install dependencies |
+| `run.bat test` | Run the automated test suite |
+| `run.bat start` | Start the server in its own window (port 8080; `set PORT=9000` to change it) |
+| `run.bat call` | Place a test call; the reply is saved to `dataeply.wav` |
+| `run.bat status` | Show CPU/RAM/GPU usage and the 20% headroom budget |
+| `run.bat stop` | Stop the server |
+
+If a test call is **refused**, your PC has less than 20% RAM or CPU free. The agent is protecting
+your headroom. Close some apps, or run `set VC_RESERVE_RAM=0.15` before `run.bat start`.
+
+### Any OS
+
 ```bash
 # Docker (needs a running Docker daemon)
 docker compose up --build

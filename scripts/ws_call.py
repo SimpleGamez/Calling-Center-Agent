@@ -84,6 +84,24 @@ async def run(args) -> int:
     return 0 if received else 1
 
 
+def _refusal_reason(url: str) -> str:
+    import urllib.error
+    import urllib.request
+    from urllib.parse import urlparse
+
+    u = urlparse(url)
+    try:
+        urllib.request.urlopen(f"http://{u.hostname}:{u.port or 80}/readyz", timeout=5)
+        return "server refused the connection (check the token / server log)"
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read().decode()).get("reason") or f"HTTP {e.code}"
+        except ValueError:
+            return f"HTTP {e.code}"
+    except OSError as e:
+        return str(e)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="ws://localhost:8080/telephony/ws")
@@ -93,7 +111,17 @@ def main() -> None:
     ap.add_argument("--linger", type=float, default=1.0, help="seconds to keep listening after sending")
     ap.add_argument("--tenant", default="")
     ap.add_argument("--out")
-    sys.exit(asyncio.run(run(ap.parse_args())))
+    args = ap.parse_args()
+    try:
+        sys.exit(asyncio.run(run(args)))
+    except websockets.InvalidStatus as e:
+        print(f"CALL REFUSED (HTTP {e.response.status_code}): {_refusal_reason(args.url)}")
+        print("The resource guard refuses new calls while the machine has less than its reserved headroom free.")
+        print("Close some apps, or lower the reserve for this session, e.g.  set VC_RESERVE_RAM=0.15  then restart the server.")
+        sys.exit(3)
+    except OSError as e:
+        print(f"Could not connect to {args.url}: {e}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
