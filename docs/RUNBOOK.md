@@ -13,6 +13,13 @@ curl localhost:8080/calls         # live calls
 Configuration: `config/default.yaml`, overridden by `VC_*` environment variables
 (e.g. `VC_PORT=9000`, `VC_LOG_JSON=false`). Secrets come only from env (see `.env.example`).
 
+## Browser test phone
+
+`http://<host>:8080/ui` (also `/`) is a softphone for manual testing. It speaks the generic WS
+protocol (`/telephony/ws`). If `VC_WS_TOKEN` is set, paste the token into the page. Browsers
+allow microphone access only on `localhost` or HTTPS, so for a remote server put it behind HTTPS
+(e.g. a cloudflared tunnel). Disable it on internet-facing nodes: `VC_UI_ENABLED=false`.
+
 ## Resource limits (headroom)
 
 By default the agent keeps **20% of CPU, RAM and VRAM free** for the rest of the machine (D-007).

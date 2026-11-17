@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Test Phone</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #16181d; --muted: #5d6470; --line: #e2e5ea;
+  --accent: #2459d6; --accent-ink: #ffffff; --ok: #1d8a4e; --warn: #b26b00; --bad: #c4372f;
+  --meter-bg: #eceef2; --code-bg: #f1f3f6; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1115; --panel: #171a21; --ink: #e8eaee; --muted: #9aa2ae; --line: #2a2f3a;
+    --accent: #5b8cff; --accent-ink: #0b0d12; --ok: #3fbf7a; --warn: #e0a33a; --bad: #ef6a5f;
+    --meter-bg: #232833; --code-bg: #12151b; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115; --panel: #171a21; --ink: #e8eaee; --muted: #9aa2ae; --line: #2a2f3a;
+  --accent: #5b8cff; --accent-ink: #0b0d12; --ok: #3fbf7a; --warn: #e0a33a; --bad: #ef6a5f;
+  --meter-bg: #232833; --code-bg: #12151b; --shadow: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+header .sub { color: var(--muted); font-size: 13px; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  margin: 0 0 12px; font-weight: 600; }
+.stack > * + * { margin-top: 16px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+label { font-size: 13px; color: var(--muted); }
+input[type=text], select { font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+  color: var(--ink); padding: 8px 14px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { background: var(--bad); color: #fff; border-color: var(--bad); font-weight: 600; }
+.callbtn { min-width: 132px; padding: 11px 18px; font-size: 16px; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.dot.live { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 25%, transparent); }
+.dot.wait { background: var(--warn); }
+.dot.bad { background: var(--bad); }
+.timer { font-variant-numeric: tabular-nums; color: var(--muted); }
+.meter { height: 8px; border-radius: 4px; background: var(--meter-bg); overflow: hidden; flex: 1; min-width: 80px; }
+.meter > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 60ms linear; }
+.meter.ok > i { background: var(--ok); } .meter.warn > i { background: var(--warn); } .meter.bad > i { background: var(--bad); }
+.mlabel { width: 92px; font-size: 13px; color: var(--muted); flex: none; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 260px; }
+.keypad button { padding: 10px 0; font-size: 17px; font-variant-numeric: tabular-nums; }
+.keypad small { display: block; font-size: 10px; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-width: 0; }
+.stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: var(--muted); }
+.log { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--code-bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px; height: 220px; overflow: auto;
+  white-space: pre-wrap; word-break: break-word; }
+.log .t { color: var(--muted); } .log .e { color: var(--bad); } .log .o { color: var(--ok); }
+.res-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.res-val { width: 150px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; flex: none; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid currentColor; }
+.badge.ok { color: var(--ok); } .badge.warn { color: var(--warn); } .badge.bad { color: var(--bad); }
+.banner { border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 10px 12px; display: none; }
+.banner.show { display: block; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+@media (max-width: 520px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .res-val { width: 110px; }
+  .mlabel { width: 70px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Agent Test Phone</h1>
+    <div class="sub">Calls the local voice agent from your browser over the same websocket protocol as the phone providers</div>
+  </div>
+  <button id="themeBtn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+</header>
+
+<main>
+  <div class="stack">
+    <section class="card">
+      <h2>Call</h2>
+      <div class="row" style="justify-content: space-between;">
+        <div class="row">
+          <button id="callBtn" class="primary callbtn">Call agent</button>
+          <span class="status"><span id="dot" class="dot"></span><span id="statusText">Idle</span></span>
+        </div>
+        <span id="timer" class="timer">00:00</span>
+      </div>
+      <div id="refusal" class="banner" style="margin-top:12px"></div>
+
+      <div class="row" style="margin-top:14px">
+        <label for="source">Input</label>
+        <select id="source">
+          <option value="mic">Microphone</option>
+          <option value="tone">Test tone (440 Hz)</option>
+        </select>
+        <label><input type="checkbox" id="aec" checked> Browser echo cancellation</label>
+        <label><input type="checkbox" id="mute"> Mute</label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label for="tenant">Tenant</label>
+        <input type="text" id="tenant" placeholder="optional, e.g. demo-bank" style="width:180px">
+        <label for="token">WS token</label>
+        <input type="text" id="token" placeholder="only if VC_WS_TOKEN is set" style="width:170px">
+      </div>
+
+      <div style="margin-top:16px">
+        <div class="row"><span class="mlabel">You</span><div class="meter" id="micMeter"><i></i></div></div>
+        <div class="row" style="margin-top:8px"><span class="mlabel">Agent</span><div class="meter ok" id="spkMeter"><i></i></div></div>
+      </div>
+      <p class="hint">The current pipeline is the <b>echo bot</b>: you hear a beep, then your own voice. Use headphones,
+        or keep browser echo cancellation on, to avoid feedback. Press <b>#</b> to cut playback (the barge-in primitive)
+        and <b>*</b> to make the agent hang up.</p>
+    </section>
+
+    <section class="card">
+      <h2>Keypad (DTMF)</h2>
+      <div class="row" style="align-items:flex-start; gap:20px">
+        <div class="keypad" id="keypad"></div>
+        <div style="flex:1; min-width:180px">
+          <div class="stats" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr)">
+            <div class="stat"><b id="sFirst">–</b><span>first audio (ms)</span></div>
+            <div class="stat"><b id="sClears">0</b><span>flushes (barge-in)</span></div>
+            <div class="stat"><b id="sSent">0.0</b><span>sent (s)</span></div>
+            <div class="stat"><b id="sRecv">0.0</b><span>received (s)</span></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="dlBtn" disabled>Download agent audio (.wav)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Event log</h2>
+      <div class="log" id="log" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>Server resources <span id="pressure" class="badge ok" style="margin-left:6px">–</span></h2>
+      <div class="res-row"><span class="mlabel">System CPU</span><div class="meter" id="mCpu"><i></i></div><span class="res-val" id="vCpu">–</span></div>
+      <div class="res-row"><span class="mlabel">RAM used</span><div class="meter" id="mRam"><i></i></div><span class="res-val" id="vRam">–</span></div>
+      <div class="res-row"><span class="mlabel">GPU memory</span><div class="meter" id="mVram"><i></i></div><span class="res-val" id="vVram">–</span></div>
+      <p class="hint" id="resHint">Bars turn red at the headroom limit: the server keeps 20% of CPU, RAM and GPU memory free, and refuses new calls above it.</p>
+      <div class="stats" style="margin-top:12px">
+        <div class="stat"><b id="rProfile">–</b><span>profile</span></div>
+        <div class="stat"><b id="rCpus">–</b><span>CPUs allowed</span></div>
+        <div class="stat"><b id="rRss">–</b><span>agent RAM (MB)</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Live calls on server</h2>
+      <table>
+        <thead><tr><th>Call ID</th><th>Via</th><th>Tenant</th><th>Duration</th></tr></thead>
+        <tbody id="calls"><tr><td colspan="4" style="color:var(--muted)">No active calls</td></tr></tbody>
+      </table>
+      <p class="hint">Open this page in a second tab and call from both, to see concurrency limits.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const RATE = 16000, FRAME = 320; // 20 ms at 16 kHz
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- theme
+(() => {
+  const btn = $("themeBtn");
+  let saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (_) {}
+  if (saved) document.documentElement.dataset.theme = saved;
+  btn.onclick = () => {
+    const cur = document.documentElement.dataset.theme
+      || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (_) {}
+  };
+})();
+
+// ---------------------------------------------------------------- log
+function log(msg, cls) {
+  const el = $("log");
+  const line = document.createElement("div");
+  const t = new Date().toLocaleTimeString([], { hour12: false });
+  line.innerHTML = `<span class="t">${t}</span> `;
+  const span = document.createElement("span");
+  if (cls) span.className = cls;
+  span.textContent = msg;
+  line.appendChild(span);
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+// ---------------------------------------------------------------- capture worklet
+// Boxcar-decimates the device rate (44.1/48 kHz) to 16 kHz, emits Int16 20 ms frames.
+const WORKLET = `
+class Capture extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ratio = sampleRate / ${RATE};
+    this.pos = 0; this.acc = 0; this.cnt = 0;
+    this.out = new Int16Array(${FRAME}); this.n = 0;
+    this.tone = false; this.mute = false; this.phase = 0; this.peak = 0;
+    this.port.onmessage = (e) => { Object.assign(this, e.data); };
+  }
+  emit(v) {
+    if (this.tone) { v = 0.25 * Math.sin(this.phase); this.phase += 2 * Math.PI * 440 / ${RATE}; }
+    if (this.mute) v = 0;
+    const a = Math.abs(v); if (a > this.peak) this.peak = a;
+    this.out[this.n++] = Math.max(-1, Math.min(1, v)) * 32767;
+    if (this.n === ${FRAME}) {
+      this.port.postMessage({ pcm: this.out.buffer, peak: this.peak }, [this.out.buffer]);
+      this.out = new Int16Array(${FRAME}); this.n = 0; this.peak = 0;
+    }
+  }
+  process(inputs) {
+    const ch = (inputs[0] && inputs[0][0]) || null;
+    const len = ch ? ch.length : 128;
+    for (let i = 0; i < len; i++) {
+      this.acc += ch ? ch[i] : 0; this.cnt++; this.pos += 1;
+      if (this.pos >= this.ratio) { this.pos -= this.ratio; this.emit(this.acc / this.cnt); this.acc = 0; this.cnt = 0; }
+    }
+    return true;
+  }
+}
+registerProcessor("capture", Capture);`;
+
+// ---------------------------------------------------------------- call state
+let ws = null, ctx = null, stream = null, node = null, srcNode = null;
+let playhead = 0, sources = new Set(), received = [], recvSamples = 0, sentSamples = 0;
+let clears = 0, startedAt = 0, firstAudio = null, timerId = null, opened = false, hangupBy = "";
+
+function setStatus(text, kind) {
+  $("statusText").textContent = text;
+  $("dot").className = "dot " + (kind || "");
+}
+function setMeter(id, frac, cls) {
+  const m = $(id);
+  m.firstElementChild.style.width = Math.max(0, Math.min(1, frac)) * 100 + "%";
+  if (cls !== undefined) m.className = "meter " + cls;
+}
+
+function wsUrl() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const tok = $("token").value.trim();
+  return `${proto}//${location.host}/telephony/ws` + (tok ? `?token=${encodeURIComponent(tok)}` : "");
+}
+
+async function startCall() {
+  $("refusal").classList.remove("show");
+  received = []; recvSamples = 0; sentSamples = 0; clears = 0; firstAudio = null; opened = false; hangupBy = "";
+  $("sFirst").textContent = "–"; $("sClears").textContent = "0"; $("dlBtn").disabled = true;
+  const useTone = $("source").value === "tone";
+  setStatus("Connecting…", "wait");
+  $("callBtn").textContent = "Hang up"; $("callBtn").className = "danger callbtn";
+  try {
+    ctx = new AudioContext();
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+    await ctx.audioWorklet.addModule(url);
+    node = new AudioWorkletNode(ctx, "capture");
+    if (!useTone) {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: $("aec").checked, noiseSuppression: true, autoGainControl: true },
+      });
+      srcNode = ctx.createMediaStreamSource(stream);
+      srcNode.connect(node);
+    }
+    // keep the worklet pulled by the graph without making it audible
+    const sink = ctx.createGain(); sink.gain.value = 0; node.connect(sink).connect(ctx.destination);
+    node.port.postMessage({ tone: useTone, mute: $("mute").checked });
+  } catch (e) {
+    log("Audio setup failed: " + e.message + (location.hostname !== "localhost" && location.hostname !== "127.0.0.1" && location.protocol !== "https:"
+      ? " (microphone access needs https or localhost)" : ""), "e");
+    teardown("Audio error", "bad");
+    return;
+  }
+
+  ws = new WebSocket(wsUrl());
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    opened = true;
+    const callId = "web-" + Math.random().toString(36).slice(2, 8);
+    ws.send(JSON.stringify({ type: "start", call_id: callId, sample_rate: RATE, from: "browser", to: "agent",
+      params: $("tenant").value.trim() ? { tenant: $("tenant").value.trim() } : {} }));
+    startedAt = performance.now();
+    playhead = ctx.currentTime + 0.08;
+    setStatus("In call", "live");
+    log(`Connected as ${callId} (${useTone ? "test tone" : "microphone"}, device ${ctx.sampleRate} Hz → ${RATE} Hz)`, "o");
+    timerId = setInterval(tick, 250);
+    node.port.onmessage = (e) => {
+      setMeter("micMeter", Math.sqrt(e.data.peak) * 1.1);
+      if (ws && ws.readyState === WebSocket.OPEN) { ws.send(e.data.pcm); sentSamples += FRAME; }
+    };
+  };
+  ws.onmessage = (e) => {
+    if (typeof e.data === "string") return onControl(JSON.parse(e.data));
+    onAudio(new Int16Array(e.data));
+  };
+  ws.onerror = () => {};
+  ws.onclose = async (e) => {
+    if (!opened) {
+      const why = await refusalReason();
+      $("refusal").textContent = "Call refused: " + why;
+      $("refusal").classList.add("show");
+      log("Call refused: " + why, "e");
+      teardown("Refused", "bad");
+      return;
+    }
+    log(`Call ended (${hangupBy || (e.code === 1000 ? "normal" : "code " + e.code)})`);
+    teardown("Ended", "");
+  };
+}
+
+async function refusalReason() {
+  try {
+    const r = await fetch("/readyz", { cache: "no-store" });
+    const j = await r.json();
+    if (!j.ready) return j.reason + " — the server keeps headroom free on your PC; close some apps or lower VC_RESERVE_*.";
+    return "connection rejected (wrong WS token?)";
+  } catch (_) { return "server not reachable"; }
+}
+
+function onControl(m) {
+  if (m.type === "clear") {
+    for (const s of sources) { try { s.stop(); } catch (_) {} }
+    sources.clear();
+    playhead = ctx.currentTime + 0.02;
+    clears++; $("sClears").textContent = clears;
+    log("Playback flushed by server (barge-in)", "o");
+  } else if (m.type === "mark") {
+    log(`Mark: ${m.name}`);
+  } else if (m.type === "hangup") {
+    hangupBy = "agent hung up: " + m.reason;
+  } else if (m.type === "event") {
+    log("Event: " + JSON.stringify(m));
+  }
+}
+
+function onAudio(pcm) {
+  if (!ctx) return;
+  if (firstAudio === null) {
+    firstAudio = performance.now() - startedAt;
+    $("sFirst").textContent = Math.round(firstAudio);
+  }
+  received.push(pcm); recvSamples += pcm.length;
+  const buf = ctx.createBuffer(1, pcm.length, RATE);
+  const ch = buf.getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < pcm.length; i++) { const v = pcm[i] / 32768; ch[i] = v; const a = Math.abs(v); if (a > peak) peak = a; }
+  setMeter("spkMeter", Math.sqrt(peak) * 1.1);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
+  const now = ctx.currentTime;
+  if (playhead < now + 0.02) playhead = now + 0.06; // underrun: re-buffer slightly
+  src.start(playhead); playhead += buf.duration;
+  sources.add(src); src.onended = () => sources.delete(src);
+}
+
+function tick() {
+  const s = Math.floor((performance.now() - startedAt) / 1000);
+  $("timer").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  $("sSent").textContent = (sentSamples / RATE).toFixed(1);
+  $("sRecv").textContent = (recvSamples / RATE).toFixed(1);
+}
+
+function hangup() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    hangupBy = "you hung up";
+    try { ws.send(JSON.stringify({ type: "stop" })); } catch (_) {}
+    ws.close(1000);
+  } else {
+    teardown("Idle", "");
+  }
+}
+
+function teardown(text, kind) {
+  clearInterval(timerId); timerId = null;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  for (const s of sources) { try { s.stop(); } catch (_) {} }
+  sources.clear();
+  if (ctx) ctx.close().catch(() => {});
+  ws = null; ctx = null; stream = null; node = null; srcNode = null;
+  setMeter("micMeter", 0); setMeter("spkMeter", 0);
+  setStatus(text, kind);
+  $("callBtn").textContent = "Call agent"; $("callBtn").className = "primary callbtn";
+  $("dlBtn").disabled = recvSamples === 0;
+  tick();
+}
+
+$("callBtn").onclick = () => (ws ? hangup() : startCall());
+$("mute").onchange = () => node && node.port.postMessage({ mute: $("mute").checked });
+$("source").onchange = () => node && node.port.postMessage({ tone: $("source").value === "tone" });
+
+// ---------------------------------------------------------------- keypad
+const KEYS = [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*","hang up"],["0",""],["#","flush"]];
+for (const [k, sub] of KEYS) {
+  const b = document.createElement("button");
+  b.innerHTML = `${k}<small>${sub || "&nbsp;"}</small>`;
+  b.onclick = () => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) { log("Start a call first to send DTMF", "e"); return; }
+    ws.send(JSON.stringify({ type: "dtmf", digit: k }));
+    log(`Sent DTMF ${k}`);
+  };
+  $("keypad").appendChild(b);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (/^[0-9*#]$/.test(e.key) && ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "dtmf", digit: e.key })); log(`Sent DTMF ${e.key}`);
+  }
+});
+
+// ---------------------------------------------------------------- wav download
+$("dlBtn").onclick = () => {
+  const n = recvSamples, data = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, s) => [...s].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); data.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, 1, true);
+  data.setUint32(24, RATE, true); data.setUint32(28, RATE * 2, true); data.setUint16(32, 2, true);
+  data.setUint16(34, 16, true); w(36, "data"); data.setUint32(40, n * 2, true);
+  let off = 44;
+  for (const chunk of received) for (let i = 0; i < chunk.length; i++, off += 2) data.setInt16(off, chunk[i], true);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], { type: "audio/wav" }));
+  a.download = "agent-reply.wav"; a.click();
+};
+
+// ---------------------------------------------------------------- server panels
+function level(frac, limit) { return frac >= limit ? "bad" : frac >= limit * 0.9 ? "warn" : "ok"; }
+
+async function pollResources() {
+  try {
+    const r = await (await fetch("/resources", { cache: "no-store" })).json();
+    const b = r.budget, s = r.sample;
+    const cpuLimit = b.cpu_limit_pct / 100;
+    const cpu = (s.cpu_ema_pct || 0) / 100;
+    setMeter("mCpu", cpu, level(cpu, cpuLimit));
+    $("vCpu").textContent = `${Math.round(cpu * 100)}% / limit ${Math.round(cpuLimit * 100)}%`;
+
+    const totalRam = b.ram_min_available_mb / b.reserve.ram;
+    const ramUsed = 1 - s.ram_available_mb / totalRam;
+    setMeter("mRam", ramUsed, level(ramUsed, 1 - b.reserve.ram));
+    $("vRam").textContent = `${(s.ram_available_mb / 1024).toFixed(1)} GB free / keep ${(b.ram_min_available_mb / 1024).toFixed(1)}`;
+
+    if (s.vram_total_mb) {
+      const v = s.vram_used_mb / s.vram_total_mb;
+      setMeter("mVram", v, level(v, 1 - b.reserve.vram));
+      $("vVram").textContent = `${s.vram_used_mb} / ${b.vram_budget_mb} MB budget`;
+    } else { $("vVram").textContent = "no GPU"; setMeter("mVram", 0, "ok"); }
+
+    $("rProfile").textContent = r.profile;
+    $("rCpus").textContent = b.cpus_allowed;
+    $("rRss").textContent = s.proc_rss_mb;
+    const p = $("pressure");
+    p.textContent = r.level === "ok" ? "accepting calls" : r.level === "high" ? "refusing new calls" : "critical";
+    p.className = "badge " + (r.level === "ok" ? "ok" : r.level === "high" ? "warn" : "bad");
+  } catch (_) {
+    $("pressure").textContent = "server offline"; $("pressure").className = "badge bad";
+  }
+}
+
+async function pollCalls() {
+  try {
+    const { calls } = await (await fetch("/calls", { cache: "no-store" })).json();
+    const tb = $("calls");
+    tb.replaceChildren();
+    if (!calls.length) {
+      tb.innerHTML = `<tr><td colspan="4" style="color:var(--muted)">No active calls</td></tr>`;
+      return;
+    }
+    for (const c of calls) {
+      const tr = document.createElement("tr");
+      for (const v of [c.call_id, c.provider, c.tenant || "–", c.duration_s + " s"]) {
+        const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+      }
+      tb.appendChild(tr);
+    }
+  } catch (_) {}
+}
+
+pollResources(); pollCalls();
+setInterval(pollResources, 2000);
+setInterval(pollCalls, 2000);
+log("Ready. Click “Call agent”. Allow microphone access when the browser asks.");
+</script>
+</body>
+</html>

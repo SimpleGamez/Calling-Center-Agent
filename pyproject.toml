@@ -30,6 +30,9 @@ voicecore = "voicecore.server.__main__:main"
 [tool.setuptools.packages.find]
 where = ["apps/voice-core/src"]
 
+[tool.setuptools.package-data]
+voicecore = ["server/static/*"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

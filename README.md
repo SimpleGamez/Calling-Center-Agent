@@ -21,9 +21,22 @@ Double-click **`run.bat`** for a menu, or run it from a terminal:
 | `run.bat setup` | Create `.venv` and install dependencies |
 | `run.bat test` | Run the automated test suite |
 | `run.bat start` | Start the server in its own window (port 8080; `set PORT=9000` to change it) |
-| `run.bat call` | Place a test call; the reply is saved to `dataeply.wav` |
+| `run.bat call` | Place a test call; the reply is saved to `data
+eply.wav` |
 | `run.bat status` | Show CPU/RAM/GPU usage and the 20% headroom budget |
 | `run.bat stop` | Stop the server |
+| `run.bat ui` | Start the server and open the **browser test phone** |
+
+### Browser test phone
+
+Run `run.bat ui` (or start the server and open <http://127.0.0.1:8080/ui>). Click **Call agent**
+and allow microphone access. The page streams your mic to the agent over the same websocket
+protocol the telephony providers use, and plays the agent's audio back. It shows mic and agent
+levels, first-audio latency, a DTMF keypad (`#` = flush/barge-in, `*` = agent hangs up), an
+event log, a live server-resource panel with the headroom limits, and the server's live calls.
+You can download the agent's audio as a WAV. Use headphones, or keep browser echo cancellation
+on. The microphone only works on `localhost` or over HTTPS. Turn the page off in production
+with `VC_UI_ENABLED=false`.
 
 If a test call is **refused**, your PC has less than 20% RAM or CPU free. The agent is protecting
 your headroom. Close some apps, or run `set VC_RESERVE_RAM=0.15` before `run.bat start`.

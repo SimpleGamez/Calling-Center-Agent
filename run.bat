@@ -9,6 +9,7 @@ REM     run.bat start     start the server in its own window
 REM     run.bat call      place a test call to the running server
 REM     run.bat status    show resource usage / headroom of the running server
 REM     run.bat stop      stop the server
+REM     run.bat ui        start the server (if needed) and open the browser test phone
 REM     run.bat check     everything: setup (if needed), tests, start, call, status, stop
 REM
 REM  Port: set PORT before running to change it (default 8080), e.g.  set PORT=9000
@@ -23,8 +24,8 @@ set "VC_LOG_JSON=false"
 if not exist data mkdir data
 
 if "%~1"=="" goto menu
-for %%C in (setup test start call status stop check) do if /i "%~1"=="%%C" goto run_arg
-echo Unknown command "%~1". Use: setup, test, start, call, status, stop, check
+for %%C in (setup test start call status stop check ui) do if /i "%~1"=="%%C" goto run_arg
+echo Unknown command "%~1". Use: setup, test, start, call, status, stop, check, ui
 exit /b 2
 :run_arg
 call :cmd_%~1
@@ -42,6 +43,7 @@ echo   4. Start server  (opens a new window)
 echo   5. Place a test call  (server must be running)
 echo   6. Show resource usage / headroom
 echo   7. Stop server
+echo   8. Open web test phone in browser  (starts server if needed)
 echo   0. Exit
 echo.
 set "choice="
@@ -53,6 +55,7 @@ if "%choice%"=="4" call :cmd_start
 if "%choice%"=="5" call :cmd_call
 if "%choice%"=="6" call :cmd_status
 if "%choice%"=="7" call :cmd_stop
+if "%choice%"=="8" call :cmd_ui
 if "%choice%"=="0" exit /b 0
 goto menu
 
@@ -149,6 +152,14 @@ if errorlevel 1 (
     exit /b 1
 )
 echo [call] OK. The agent's reply was saved to data\reply.wav  (you should hear a beep, then the tone^).
+exit /b 0
+
+
+REM ---------------------------------------------------------------- web UI
+:cmd_ui
+call :cmd_start || exit /b 1
+echo [ui] Opening http://127.0.0.1:%PORT%/ui  (allow microphone access when the browser asks)
+start "" "http://127.0.0.1:%PORT%/ui"
 exit /b 0
 
 

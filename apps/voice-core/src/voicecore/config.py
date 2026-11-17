@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     pipeline: str = "echo"
     #: Public base URL used in TwiML/XML stream URLs, e.g. https://voice.example.com
     public_base_url: str = ""
+    #: serve the browser test phone at /ui (disable on internet-facing production nodes)
+    ui_enabled: bool = True
     #: hardware profile in config/profiles/ ("auto" = detect)
     profile: str = "auto"
 

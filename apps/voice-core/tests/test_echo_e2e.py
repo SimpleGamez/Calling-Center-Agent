@@ -125,3 +125,11 @@ def test_generic_ws_token_and_capacity():
     assert ei.value.code == 1008
     c2 = TestClient(_app(max_concurrent_calls=0))
     assert c2.get("/readyz").status_code == 503
+
+
+def test_browser_ui_served():
+    c = TestClient(_app())
+    r = c.get("/ui")
+    assert r.status_code == 200 and "Agent Test Phone" in r.text and "/telephony/ws" in r.text
+    assert c.get("/", follow_redirects=False).headers["location"] == "/ui"
+    assert TestClient(_app(ui_enabled=False)).get("/ui").status_code == 404

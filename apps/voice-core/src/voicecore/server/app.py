@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import hmac
 from collections.abc import Callable
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request, Response, WebSocket, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from ..config import Settings, load_settings
 from ..gateway import CallRegistry, SessionLimits, run_call, stream_token
@@ -119,6 +120,18 @@ def create_app(
             return
         await ws.accept()
         await run_call(make(StarletteWs(ws)), handler_factory, registry, limits)
+
+    # ------------------------------------------------------------------ browser test phone
+    if settings.ui_enabled:
+        softphone = Path(__file__).parent / "static" / "softphone.html"
+
+        @app.get("/", include_in_schema=False)
+        async def root() -> RedirectResponse:
+            return RedirectResponse("/ui")
+
+        @app.get("/ui", include_in_schema=False)
+        async def ui() -> HTMLResponse:
+            return HTMLResponse(softphone.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
     # ------------------------------------------------------------------ health
     @app.get("/healthz")
