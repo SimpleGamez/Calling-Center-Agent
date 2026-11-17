@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.env
+*.wav
+!evals/**/fixtures/*.wav
+models/
+data/
+recordings/
+bench/results/raw/
+node_modules/
+dist/

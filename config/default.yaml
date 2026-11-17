@@ -1,0 +1,16 @@
+# Global defaults. Environment variables with prefix VC_ override any key here
+# (e.g. VC_PORT=9000). Secrets are NEVER placed in this file; use env / secret manager.
+
+server:
+  host: 0.0.0.0
+  port: 8080
+  log_level: INFO
+  log_json: true
+  pipeline: echo          # echo | agent (milestone b+)
+  public_base_url: ""     # e.g. https://voice.example.com (needed behind proxies for TwiML URLs)
+  max_concurrent_calls: 64
+
+session:
+  max_call_duration_s: 1800
+  inbound_idle_timeout_s: 30
+  playback_lead_ms: 100   # audio sent ahead of real time; bounds post-barge-in tail (D-004)

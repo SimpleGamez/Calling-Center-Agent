@@ -1,0 +1,44 @@
+# Dev stack. `docker compose up` starts everything implemented so far.
+# Services are added per milestone; see docs/PLAN.md.
+name: callcenter
+
+services:
+  voice-core:
+    build:
+      context: .
+      dockerfile: infra/docker/voice-core.Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      VC_PIPELINE: ${VC_PIPELINE:-echo}
+      VC_PUBLIC_BASE_URL: ${VC_PUBLIC_BASE_URL:-}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: callcenter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devonly}
+      POSTGRES_DB: callcenter
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U callcenter"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
